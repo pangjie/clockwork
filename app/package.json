@@ -1,0 +1,22 @@
+{
+  "name": "heartbeat",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "心跳调度 Heartbeat · Mac 本地定时任务系统",
+  "scripts": {
+    "start": "node src/main.ts",
+    "dev": "node --watch src/main.ts",
+    "seed": "node src/main.ts --reset",
+    "test": "node --test --test-force-exit test/*.test.ts",
+    "login": "node scripts/wms-login.mjs"
+  },
+  "dependencies": {
+    "cron-parser": "^5.10.7",
+    "playwright-core": "^1.65.2",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1"
+  }
+}

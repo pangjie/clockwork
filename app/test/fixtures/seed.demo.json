@@ -1,0 +1,116 @@
+{
+  "workflows": [
+    {
+      "key": "daily-export-import",
+      "name": "每日导出并导入（演示站 A → B）",
+      "recipe": "steps",
+      "windowMode": "previous-day",
+      "retentionDays": 30,
+      "deleteAfterTransfer": true,
+      "params": { "source": "siteA", "target": "siteB" },
+      "schedule": {
+        "kind": "cron",
+        "expression": "0 9 * * *",
+        "misfire": "run_once",
+        "catchupWindowSeconds": 21600,
+        "overlap": "queue",
+        "jitterSeconds": 30,
+        "timeoutSeconds": 600,
+        "retry": { "maxAttempts": 2, "backoffSeconds": [60, 300] }
+      },
+      "steps": [
+        { "login": "siteA" },
+        { "goto": "{{site.siteA.baseUrl}}/export" },
+        { "waitFor": "#export-page" },
+        { "fill": { "selector": "#date", "value": "{{window.date}}" } },
+        {
+          "download": {
+            "trigger": "#export-btn",
+            "saveAs": "export-{{window.date}}.csv",
+            "as": "exportCsv",
+            "retain": false
+          }
+        },
+        {
+          "assertCsv": {
+            "file": "{{artifacts.exportCsv}}",
+            "minRows": 1,
+            "dateColumn": 0,
+            "expectedValue": "{{window.date}}",
+            "as": "exportRows"
+          }
+        },
+        { "login": "siteB" },
+        { "goto": "{{site.siteB.baseUrl}}/import" },
+        { "waitFor": "#import-page" },
+        {
+          "externalBegin": {
+            "name": "siteB.import",
+            "key": "{{window.date}}",
+            "as": "importOp"
+          }
+        },
+        { "upload": { "selector": "#import-file", "path": "{{artifacts.exportCsv}}" } },
+        { "click": "#import-btn" },
+        { "waitForText": { "selector": "#import-result", "contains": "导入成功", "timeoutMs": 20000 } },
+        { "extract": { "selector": "#import-result", "as": "importText" } },
+        { "assertText": { "value": "{{vars.importText}}", "matches": "导入成功\\s*(\\d+)\\s*行", "as": "importRows" } },
+        {
+          "externalConfirm": {
+            "name": "siteB.import",
+            "key": "{{window.date}}",
+            "externalId": "{{vars.importRows}}"
+          }
+        },
+        { "deleteFile": "{{artifacts.exportCsv}}" },
+        {
+          "notify": {
+            "level": "info",
+            "title": "每日导入完成",
+            "message": "A → B 导入完成：{{vars.importRows}} 行（业务日期 {{window.date}}）"
+          }
+        }
+      ]
+    },
+    {
+      "key": "every-10h-download",
+      "name": "每 10 小时下载并归档（演示站 A）",
+      "recipe": "steps",
+      "windowMode": "current",
+      "retentionDays": 30,
+      "deleteAfterTransfer": false,
+      "schedule": {
+        "kind": "interval",
+        "every": "10h",
+        "anchor": "2026-12-10T00:00:00-05:00",
+        "misfire": "skip",
+        "catchupWindowSeconds": 21600,
+        "overlap": "skip",
+        "jitterSeconds": 60,
+        "timeoutSeconds": 300,
+        "retry": { "maxAttempts": 3, "backoffSeconds": [60, 300, 900] }
+      },
+      "steps": [
+        { "login": "siteA" },
+        { "goto": "{{site.siteA.baseUrl}}/reports" },
+        { "waitFor": "#reports-page" },
+        {
+          "download": {
+            "trigger": "#report-link",
+            "saveAs": "report-{{window.stamp}}.csv",
+            "as": "report",
+            "retain": true
+          }
+        },
+        { "assertCsv": { "file": "{{artifacts.report}}", "minRows": 1, "as": "reportRows" } },
+        {
+          "notify": {
+            "level": "info",
+            "title": "报表已归档",
+            "message": "已保存报表 {{vars.reportRows}} 行到本地（{{window.stamp}}），保留 30 天"
+          }
+        }
+      ]
+    }
+  ]
+}

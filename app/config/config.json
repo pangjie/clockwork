@@ -1,0 +1,27 @@
+{
+  "port": 4173,
+  "host": "127.0.0.1",
+  "dataDir": "./data",
+  "timezone": "America/New_York",
+  "concurrency": 2,
+  "tickMs": 1000,
+  "graceSeconds": 300,
+  "defaultRetentionDays": 30,
+  "runTmpTtlDays": 7,
+  "browser": {
+    "channel": "chrome",
+    "headless": true,
+    "viewport": { "width": 1680, "height": 1000 },
+    "locale": "zh-CN"
+  },
+  "wms": {
+    "profileDir": "./data/wms-profile",
+    "startUrl": "https://wms.xlwms.com/stock/sku"
+  },
+  "inventoryApi": {
+    "url": "https://dldvn9qewx9fn.cloudfront.net/api/v1/imports/current-inventory",
+    "requestTimeoutMs": 15000,
+    "uploadTimeoutMs": 120000
+  },
+  "secretsFile": "./config/secrets.json"
+}

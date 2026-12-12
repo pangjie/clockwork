@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>心跳调度 Heartbeat · 定时任务系统设计方案（供审核）</title>
+<style>
+:root{--ink:#0f172a;--mut:#5b6478;--line:#e3e7f1;--bg:#f6f7fb;--acc:#4f46e5;--soft:#eef0ff;}
+*{box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+  -webkit-font-smoothing:antialiased;line-height:1.7;font-size:15px;}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px 80px;}
+.cover{padding:88px 0 56px;border-bottom:1px solid var(--line);margin-bottom:44px;}
+.kicker{font-size:12px;letter-spacing:.24em;font-weight:700;color:var(--acc);text-transform:uppercase;}
+.cover h1{font-size:64px;line-height:1.05;margin:20px 0 6px;letter-spacing:-.03em;font-weight:800;}
+.cover h1 .en{font-size:30px;letter-spacing:.02em;color:#8e96ad;font-weight:700;margin-left:10px;}
+.cover h2{font-size:22px;font-weight:600;color:#39415a;margin:10px 0 22px;letter-spacing:-.01em;}
+.cover .lead{font-size:16px;color:var(--mut);max-width:760px;}
+.cover .meta{margin-top:34px;display:flex;gap:10px;flex-wrap:wrap;}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;
+  border:1px solid var(--line);background:#fff;font-size:12px;color:#4a5570;letter-spacing:.02em;}
+.chip b{color:#111a30;}
+.love{margin-top:38px;padding:18px 22px;border-radius:16px;background:linear-gradient(90deg,#fff1f4,#eef0ff);
+  border:1px solid #f0d9e2;font-size:14px;color:#6b4b5c;max-width:760px;}
+h2.sec{font-size:15px;letter-spacing:.18em;color:#8b94ab;text-transform:uppercase;font-weight:750;
+  margin:52px 0 18px;display:flex;align-items:center;gap:12px;}
+h2.sec::after{content:"";flex:1;height:1px;background:var(--line);}
+h3{font-size:20px;margin:0 0 6px;letter-spacing:-.01em;}
+p{margin:8px 0;}
+.muted{color:var(--mut);}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 20px;
+  box-shadow:0 8px 20px rgba(23,32,63,.05);}
+.card.tint{background:linear-gradient(180deg,#fbfbff,#fff);}
+.card .t{font-weight:750;font-size:15px;margin-bottom:6px;display:flex;gap:8px;align-items:center;}
+.card .t .n{width:22px;height:22px;border-radius:50%;background:var(--soft);color:var(--acc);
+  font-size:11px;display:inline-flex;align-items:center;justify-content:center;font-weight:750;}
+.card p{font-size:13.5px;color:#4a5570;margin:4px 0;}
+.lead-num{font-size:13.5px;color:#4a5570;}
+.toc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 18px;font-size:13px;}
+.toc a{color:#3f4a63;text-decoration:none;border-bottom:1px dashed transparent;padding:4px 0;display:block;}
+.toc a:hover{color:var(--acc);border-color:#c9cdf9;}
+.toc .no{color:#9aa3b8;font-size:11px;margin-right:8px;letter-spacing:.08em;}
+.fig-sec{margin:46px 0 10px;background:#fff;border:1px solid var(--line);border-radius:22px;
+  padding:26px 26px 22px;box-shadow:0 14px 34px rgba(23,32,63,.07);}
+.fig-head{display:flex;align-items:flex-start;gap:14px;border-bottom:1px dashed var(--line);
+  padding-bottom:14px;margin-bottom:18px;}
+.fig-no{font-size:12px;font-weight:800;letter-spacing:.1em;color:#fff;background:var(--acc);
+  padding:4px 9px;border-radius:8px;margin-top:4px;}
+.fig-head .tags{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;}
+.tag{font-size:10.5px;color:#5b6478;background:#f4f6fb;border:1px solid var(--line);
+  padding:2px 8px;border-radius:999px;letter-spacing:.04em;}
+.fig-sec img{width:100%;height:auto;border-radius:14px;border:1px solid #e7eaf4;display:block;}
+.notes{margin:16px 0 4px;padding:0;list-style:none;display:grid;gap:7px;}
+.notes li{position:relative;padding-left:20px;font-size:13.3px;color:#3f4a63;}
+.notes li::before{content:"";position:absolute;left:4px;top:9px;width:6px;height:6px;border-radius:50%;
+  background:#c9cdf9;box-shadow:0 0 0 3px #f0f2ff;}
+table{width:100%;border-collapse:collapse;font-size:13.2px;background:#fff;border-radius:14px;overflow:hidden;
+  box-shadow:0 8px 20px rgba(23,32,63,.05);}
+th,td{text-align:left;padding:11px 14px;border-bottom:1px solid #eef0f6;vertical-align:top;}
+th{background:#f7f8fc;font-size:11.5px;letter-spacing:.08em;color:#7c87a1;text-transform:uppercase;font-weight:750;}
+tr:last-child td{border-bottom:none;}
+td b{color:#111a30;}
+.q{background:#fff;border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:12px;
+  padding:13px 16px;margin:10px 0;font-size:13.6px;}
+.q b{display:block;margin-bottom:2px;}
+.q span{color:var(--mut);font-size:12.8px;}
+footer{margin-top:60px;padding-top:24px;border-top:1px solid var(--line);color:#8b94ab;
+  font-size:12px;display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;}
+.roadmap{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+.roadmap .card .t{color:#111a30;}
+.small{font-size:12.4px;color:#5b6478;}
+@media print{
+  @page{size:A4 landscape;margin:12mm;}
+  body{background:#fff;font-size:12px;}
+  .wrap{max-width:100%;padding:0;}
+  .cover{padding:20px 0 16px;page-break-after:always;}
+  .cover h1{font-size:44px;}
+  .fig-sec{page-break-inside:avoid;box-shadow:none;margin:14px 0;padding:14px;}
+  .notes li{font-size:11.5px;}
+  .toc{page-break-after:always;}
+  footer{page-break-before:avoid;}
+}
+</style></head>
+<body><div class="wrap">
+
+  <header class="cover">
+    <div class="kicker">DeepSeek Harness · 设计方案 · v1.0 · 供审核</div>
+    <h1>心跳调度<span class="en">Heartbeat</span></h1>
+    <h2>定时任务系统：有头 / 无头网页自动化 + 固定时间 / 固定频率</h2>
+    <p class="lead">一份可以直接照着开工的设计：10 张图 + 两条示例任务的完整链路。
+    先读「一页纸摘要」，再按图审核；每个图下面写了这张图想让你确认什么。</p>
+    <div class="meta">
+      <span class="chip">10 张设计图样</span>
+      <span class="chip">2 个真实场景</span>
+      <span class="chip">技术选型已给推荐</span>
+      <span class="chip"><b>2026.12.10</b></span>
+    </div>
+    <div class="love">“让机器守时，让你自由。”<br>
+    这份设计是为「把时间还给你」而做的。守时交给机器，浪漫留给我们自己。</div>
+  </header>
+
+  <h2 class="sec">一页纸摘要</h2>
+  <div class="grid">
+    <div class="card tint">
+      <div class="t"><span class="n">1</span>这是什么</div>
+      <p>一套「定时打开网页、按脚本操作、把结果带走」的系统：可以每天固定时间跑，也可以每 N 小时跑一次；
+      浏览器可以无头跑在服务器，也可以有头跑在桌面，卡住时还能叫人来接管。</p>
+    </div>
+    <div class="card tint">
+      <div class="t"><span class="n">2</span>最关键的三个保证</div>
+      <p><b>不重不漏</b>：occurrence 幂等键 + outbox + 租约；“该跑的一次”最多产生一个业务效果。<br>
+      <b>可追溯</b>：每次运行有事件流、截图、trace、产物哈希。<br>
+      <b>可接管</b>：验证码 / 2FA 走正式的人工接管流程，不是临时救火。</p>
+    </div>
+    <div class="card tint">
+      <div class="t"><span class="n">3</span>推荐技术栈</div>
+      <p>TypeScript + Playwright + PostgreSQL（内建队列）+ React 控制台。<br>
+      个人版可退化为 SQLite 单进程（Lite），团队版用 Docker Compose（Standard），代码不变。</p>
+    </div>
+    <div class="card tint">
+      <div class="t"><span class="n">4</span>交付节奏</div>
+      <p>第 1–2 周 MVP：跑通「每 10 小时下载」与「每日导出→导入」；<br>
+      第 3–4 周 v1：控制台、告警、人工接管、产物管理；之后再按并发决定是否上 Standard。</p>
+    </div>
+  </div>
+
+  <h2 class="sec">图样目录</h2>
+  <div class="toc"><a href="#fig1"><span class="no">FIG 01</span>系统全景架构</a><a href="#fig2"><span class="no">FIG 02</span>调度循环与时间语义</a><a href="#fig3"><span class="no">FIG 03</span>Run状态机</a><a href="#fig4"><span class="no">FIG 04</span>时序-每日导出导入</a><a href="#fig5"><span class="no">FIG 05</span>时序-每10小时下载</a><a href="#fig6"><span class="no">FIG 06</span>数据模型ERD</a><a href="#fig7"><span class="no">FIG 07</span>有头无头与人工接管</a><a href="#fig8"><span class="no">FIG 08</span>部署形态</a><a href="#fig9"><span class="no">FIG 09</span>定时语义</a><a href="#fig10"><span class="no">FIG 10</span>评审修订-可靠性补强</a></div>
+
+  <h2 class="sec">按图审核</h2>
+  
+        <section class="fig-sec" id="fig1">
+          <div class="fig-head">
+            <span class="fig-no">FIG 01</span>
+            <div><h3>系统全景架构</h3>
+              <p class="muted small">图 01 / 10　·　点击图片可查看原始 PNG</p></div>
+            <div class="tags"><span class="tag">总览</span><span class="tag">架构</span></div>
+          </div>
+          <a href="图样/01-系统全景架构.png" target="_blank"><img src="图样/01-系统全景架构.png" alt="01-系统全景架构"></a>
+          <ul class="notes"><li>控制面与执行面彻底解耦：调度器只写状态和队列，浏览器操作全部由 Worker 承担，任何一侧都可以独立重启、扩容。</li><li>PostgreSQL 既做系统记录（system of record），也做任务队列（SKIP LOCKED）；个人版可退化为 SQLite 单进程，团队版再换 Redis / BullMQ。</li><li>所有运行都由「日程 occurrence 唯一键 + outbox」保证不重不漏，执行层再做一次幂等校验（先查后写 / 批次号）。</li><li>有头与无头 Worker 是同一套代码的两个运行模式，通过能力标签路由；人工接管是正式流程（waiting_for_human），不是临时救火。</li></ul>
+        </section>
+        <section class="fig-sec" id="fig2">
+          <div class="fig-head">
+            <span class="fig-no">FIG 02</span>
+            <div><h3>调度循环与时间语义</h3>
+              <p class="muted small">图 02 / 10　·　点击图片可查看原始 PNG</p></div>
+            <div class="tags"><span class="tag">调度</span><span class="tag">核心</span></div>
+          </div>
+          <a href="图样/02-调度循环与时间语义.png" target="_blank"><img src="图样/02-调度循环与时间语义.png" alt="02-调度循环与时间语义"></a>
+          <ul class="notes"><li>五步全部是幂等的：租约到期可以重来，outbox 可以重投，唯一键会挡住重复建单。这是「不重不漏」的全部秘密。</li><li>错过（misfire）与重叠（overlap）是两个独立开关，必须分开配置：对账任务适合补跑，抓取任务适合跳过，导入任务适合排队。</li><li>抖动不是美化，是保护：整点同时触发会把目标网站和自己一起打挂。</li><li>失败要分类，而不是统一重试：登录失效重试一万次也没用，只会把账号风控拉满；这类情况应该走人工接管。</li></ul>
+        </section>
+        <section class="fig-sec" id="fig3">
+          <div class="fig-head">
+            <span class="fig-no">FIG 03</span>
+            <div><h3>Run状态机</h3>
+              <p class="muted small">图 03 / 10　·　点击图片可查看原始 PNG</p></div>
+            <div class="tags"><span class="tag">执行</span><span class="tag">可靠性</span></div>
+          </div>
+          <a href="图样/03-Run状态机.png" target="_blank"><img src="图样/03-Run状态机.png" alt="03-Run状态机"></a>
+          <ul class="notes"><li>终态（succeeded / failed / canceled）只允许写一次，所有状态迁移进 run_event 表，前端运行时间线由事件流渲染，天然可回放。</li><li>retrying 是独立状态而不是「还在 running」：它能把退避等待显式暴露出来，也方便在 UI 上解释「为什么还没跑」。</li><li>waiting_for_human 是正式状态：它有超时、有升级告警、有恢复路径，人工处理完成后从原进度继续，而不是从头再来。</li><li>崩溃恢复走虚线：Worker 失联后租约过期，Run 回到 queued 重新排队；因为执行步骤本身带幂等检查，重来是安全的。</li></ul>
+        </section>
+        <section class="fig-sec" id="fig4">
+          <div class="fig-head">
+            <span class="fig-no">FIG 04</span>
+            <div><h3>时序-每日导出导入</h3>
+              <p class="muted small">图 04 / 10　·　点击图片可查看原始 PNG</p></div>
+            <div class="tags"><span class="tag">场景</span><span class="tag">时序</span></div>
+          </div>
+          <a href="图样/04-时序-每日导出导入.png" target="_blank"><img src="图样/04-时序-每日导出导入.png" alt="04-时序-每日导出导入"></a>
+          <ul class="notes"><li>这个任务的幂等点有两个：导出侧（同一天只导一次）与导入侧（批次号查重）。重试时先查后写，才能保证「最多一次业务效果」。</li><li>下载先落临时目录，校验表头 / 行数 / 哈希后再进产物仓库——坏文件不进入下游，失败时也有证据可查。</li><li>导入结果必须回读核对（成功行数、失败行数），而不是点完按钮就当成功。这一步是定时任务最容易偷懒、也最容易出事的地方。</li><li>如果 B 站导入很慢，可以把「提交导入」和「回读结果」拆成两个任务：前者触发、后者 10 分钟后核对，避免单次 Run 超时。</li></ul>
+        </section>
+        <section class="fig-sec" id="fig5">
+          <div class="fig-head">
+            <span class="fig-no">FIG 05</span>
+            <div><h3>时序-每10小时下载</h3>
+              <p class="muted small">图 05 / 10　·　点击图片可查看原始 PNG</p></div>
+            <div class="tags"><span class="tag">场景</span><span class="tag">时序</span></div>
+          </div>
+          <a href="图样/05-时序-每10小时下载.png" target="_blank"><img src="图样/05-时序-每10小时下载.png" alt="05-时序-每10小时下载"></a>
+          <ul class="notes"><li>固定频率一定要用锚点计算（anchor + k×interval），而不是 now + interval：否则执行耗时会让触发时间越漂越远，日志里只剩「大概每 10 小时」。</li><li>下载先写临时目录，校验通过再 move 到归档目录——浏览器下载中断会留下半截文件，直接归档等于埋雷。</li><li>内容哈希去重很实用：很多报表在无数据时内容不变，没必要重复存 48 份。</li><li>保留策略要写进配置（天数 / 份数），并且软删除：误删一份历史文件，往往比少跑一次定时更让人心疼。</li></ul>
+        </section>
+        <section class="fig-sec" id="fig6">
+          <div class="fig-head">
+            <span class="fig-no">FIG 06</span>
+            <div><h3>数据模型ERD</h3>
+              <p class="muted small">图 06 / 10　·　点击图片可查看原始 PNG</p></div>
+            <div class="tags"><span class="tag">数据</span><span class="tag">ERD</span></div>
+          </div>
+          <a href="图样/06-数据模型ERD.png" target="_blank"><img src="图样/06-数据模型ERD.png" alt="06-数据模型ERD"></a>
+          <ul class="notes"><li>三域分离是这套模型最重要的决定：配置可以改、执行记录不可改、产物可归档。因此在 UI 上「改任务」永远不会污染历史运行。</li><li>run 的唯一索引 (schedule_id, occurrence_at) 是「不重复触发」的最后一道闸；outbox 是「不漏投递」的保证；两者合起来就是 at-least-once + 幂等。</li><li>run_attempt 与 run 分开：崩溃重投、自动重试都只增加 attempt，不改变 run 的幂等键，所以统计「失败次数」不会虚高。</li><li>artifact 用 path + sha256 去重，同一份报表在 10 小时轮询里内容不变时只存一份，保留策略按天数与份数双阈值清理。</li></ul>
+        </section>
+        <section class="fig-sec" id="fig7">
+          <div class="fig-head">
+            <span class="fig-no">FIG 07</span>
+            <div><h3>有头无头与人工接管</h3>
+              <p class="muted small">图 07 / 10　·　点击图片可查看原始 PNG</p></div>
+            <div class="tags"><span class="tag">执行环境</span><span class="tag">人工接管</span></div>
+          </div>
+          <a href="图样/07-有头无头与人工接管.png" target="_blank"><img src="图样/07-有头无头与人工接管.png" alt="07-有头无头与人工接管"></a>
+          <ul class="notes"><li>有头 / 无头 / 人工不是三套实现：recipe 是同一个，差别只在 launch 参数和「谁在操作」。这让调试与生产行为尽量一致。</li><li>auto 模式很实用：先无头跑，遇到登录或验证码失败再自动转有头重试一次——大多数任务因此永远不需要人工。</li><li>人工接管必须是一等公民：有状态、有通知、有超时、有升级路径，并且接管结束后把新会话写回档案，这样同一件事不会每天都要人做一遍。</li><li>有头 Worker 的稀缺资源是「一块屏幕」。它适合做登录态维护、验证码处理和排障，而不是日常批量跑任务。</li></ul>
+        </section>
+        <section class="fig-sec" id="fig8">
+          <div class="fig-head">
+            <span class="fig-no">FIG 08</span>
+            <div><h3>部署形态</h3>
+              <p class="muted small">图 08 / 10　·　点击图片可查看原始 PNG</p></div>
+            <div class="tags"><span class="tag">部署</span><span class="tag">运维</span></div>
+          </div>
+          <a href="图样/08-部署形态.png" target="_blank"><img src="图样/08-部署形态.png" alt="08-部署形态"></a>
+          <ul class="notes"><li>Lite 形态是真实可用的：SQLite + 单进程 + 本地目录，一条命令启动，适合个人先把 80% 的重复劳动自动化掉。</li><li>Standard 的关键变化只有两个：数据库换成 PostgreSQL、Worker 从进程变容器；任务定义、状态机、幂等逻辑一行不用改。</li><li>有头 Worker 建议单独一台常开机器（或独立桌面会话），不要和 7×24 的无头 Worker 抢同一块屏幕。</li><li>升级触发点很明确：需要多机并发、有头与无头分离、或者需要多人/审计时再上 Standard。提前上 K8s 只会增加故障面。</li></ul>
+        </section>
+        <section class="fig-sec" id="fig9">
+          <div class="fig-head">
+            <span class="fig-no">FIG 09</span>
+            <div><h3>定时语义</h3>
+              <p class="muted small">图 09 / 10　·　点击图片可查看原始 PNG</p></div>
+            <div class="tags"><span class="tag">定时</span><span class="tag">语义</span></div>
+          </div>
+          <a href="图样/09-定时语义.png" target="_blank"><img src="图样/09-定时语义.png" alt="09-定时语义"></a>
+          <ul class="notes"><li>固定时间与固定频率是两种不同的心智模型：cron 关心「日历上的某个点」，interval 关心「两次之间的间隔」，配置界面必须分开。</li><li>interval 必须用锚点公式，否则每次执行耗时都会累积成漂移；这是最容易被忽略、又最难事后补救的一个坑。</li><li>misfire 与 overlap 是默认值问题：大多数任务的安全默认是「补跑一次 + 跳过重叠」，而对账 / 导入类任务需要显式改成 backfill / queue。</li><li>jitter 是成本最低的保护：整点同时触发会把目标网站和自己一起打挂，加 0~120s 随机偏移就能解决。</li></ul>
+        </section>
+        <section class="fig-sec" id="fig10">
+          <div class="fig-head">
+            <span class="fig-no">FIG 10</span>
+            <div><h3>评审修订-可靠性补强</h3>
+              <p class="muted small">图 10 / 10　·　点击图片可查看原始 PNG</p></div>
+            <div class="tags"><span class="tag">v1.1</span><span class="tag">可靠性</span><span class="tag">评审修订</span></div>
+          </div>
+          <a href="图样/10-评审修订-可靠性补强.png" target="_blank"><img src="图样/10-评审修订-可靠性补强.png" alt="10-评审修订-可靠性补强"></a>
+          <ul class="notes"><li>P0 一：幂等不能只做「上传前查重」——批次号是上传后才有的。改为 op_key 唯一 + 外部操作状态机，结果未知（unknown）时只回查、不重提。</li><li>P0 二：recipe 必须拿到逻辑时间（occurrenceAt / window），不能用系统当前时间算业务日期；补跑、排队跨天、手动运行都要显式指定窗口。</li><li>P0 三：建单 + outbox + 推进 next_run 放进同一事务，推进用 CAS；next_run 只有调度器一个写者，Worker 不碰日程。</li><li>P1 补丁：schedule_skips 账本（跳过可审计）、grace 5 分钟、catchup_window 限制 run_once、会话锁与写回 CAS、trace / 截图脱敏、控制台鉴权、产物保留与磁盘水位。</li><li>评审同时建议砍 MVP 范围：单后端、少量语义开关、失败才留 trace、本机有头即人工接管；先做场景二全自动 + 场景一半自动，避免两周排期爆掉。</li></ul>
+        </section>
+
+  <h2 class="sec">关键决策速览</h2>
+  <table>
+    <tr><th style="width:14%">维度</th><th style="width:24%">选择</th><th>为什么这样选</th></tr>
+    <tr><td><b>浏览器自动化</b></td><td>Playwright</td><td>有头 / 无头同一套 API；持久化会话、下载、trace、多浏览器；TS 原生。</td></tr>
+    <tr><td><b>调度</b></td><td>自研薄调度器（cron / interval / once）</td><td>错过、重叠、抖动、补跑窗口需要精确语义，通用队列的 repeatable 表达不够细。</td></tr>
+    <tr><td><b>队列</b></td><td>PostgreSQL SKIP LOCKED + outbox</td><td>少一个中间件、事务一致；量级足够；需要时平滑换 Redis / BullMQ。</td></tr>
+    <tr><td><b>可靠性</b></td><td>at-least-once + 幂等键 + 业务查重</td><td>宁可重投也不漏；三层幂等把重复执行变成安全操作。</td></tr>
+    <tr><td><b>人工接管</b></td><td><span style="font-family:monospace">waiting_for_human</span> 一等状态</td><td>验证码 / 2FA 必然存在，提前设计比事后打补丁便宜得多。</td></tr>
+    <tr><td><b>部署</b></td><td>Lite 单机 → Standard Compose</td><td>先在个人电脑跑起来，按并发与团队需求升级，避免第一天就上 K8s。</td></tr>
+  </table>
+
+  <h2 class="sec">需要你拍板的问题</h2>
+  <div class="q"><b>1. 技术栈</b><span>TypeScript（推荐）还是 Python？会影响后续所有实现与部署方式。</span></div>
+  <div class="q"><b>2. 跑在哪</b><span>先在这台 Mac 上跑 Lite，还是直接上 Linux 服务器 / NAS？有头 Worker 需要一块真实屏幕。</span></div>
+  <div class="q"><b>3. 规模</b><span>预计多少个任务、每天多少次、峰值并发多少？决定 Lite 够不够、要不要 Redis。</span></div>
+  <div class="q"><b>4. 目标站点</b><span>是否需要登录 / 验证码 / 2FA？反爬强度如何？站点 ToS 是否允许浏览器自动化？</span></div>
+  <div class="q"><b>5. 数据敏感度</b><span>导出的数据是否含个人信息？是否需要加密存储、访问审计、保留期限？</span></div>
+  <div class="q"><b>6. 通知与验收</b><span>告警发到哪里（邮件 / 飞书 / 企业微信）？导入后是否需要逐行对账？</span></div>
+
+  <h2 class="sec">下一步</h2>
+  <div class="roadmap">
+    <div class="card"><div class="t"><span class="n">A</span>你审核 & 拍板</div>
+      <p>确认技术栈、部署位置、规模与目标站点特性；对图 1 / 2 / 3 的默认策略（补跑 / 重叠 / 抖动）给出偏好。</p></div>
+    <div class="card"><div class="t"><span class="n">B</span>MVP（1–2 周）</div>
+      <p>Lite 形态落地：任务模型 + 调度器 + 浏览器运行时 + 两条示例任务；控制台先做只读运行历史。</p></div>
+    <div class="card"><div class="t"><span class="n">C</span>v1（3–4 周）</div>
+      <p>告警、人工接管、产物与凭据管理、失败重试策略、审计；连续 3 天按计划运行后算验收通过。</p></div>
+  </div>
+
+  <footer>
+    <span><b>HEARTBEAT</b> · 心跳调度 · 用爱校准每一次定时</span>
+    <span>2026.12.10 · 设计：DeepSeek Harness · 供你审核</span>
+  </footer>
+</div></body></html>

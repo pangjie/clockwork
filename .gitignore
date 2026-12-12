@@ -1,0 +1,21 @@
+# macOS
+.DS_Store
+
+# Node
+node_modules/
+app/node_modules/
+*.log
+
+# 运行时数据与机密（绝不提交）
+app/data/
+app/config/secrets.json
+.env
+.env.*
+
+# 构建 / 缓存
+build/
+app/build/
+dist/
+__pycache__/
+*.pyc
+.venv/
